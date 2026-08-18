@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/jpg" href="MIDTOWN.jpg">
+    <title>M-Chatbot</title>
+    <link rel="stylesheet" href="chatbotstyle.css">
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="sidebar-header"></div>
+        <div class="sidebar-content"></div>
+
+        <button class="dark-mode-toggle" id="dark-mode-toggle">
+            🌓
+            <span class="toggle-mode-tooltip">Toggle Dark Mode</span>
+        </button>
+        
+        <button class="refresh-button" id="refresh-chat">
+            <img src="MIDTOWN.jpg" alt="Refresh Icon" />
+            <span class="refresh-button-tooltip">New Chat</span>
+        </button>
+
+        <div class="sidebar-footer">
+            <p class="copyright">
+              &copy; 2025 Tech-map Chatbot
+            </p>
+          </div>
+
+        <!-- Mode Switcher -->
+        <label class="mode-switch">
+            <span>Tech-Pedia</span>
+            <input type="checkbox" id="mode-toggle">
+            <span class="slider"></span>
+            <span>Map-Tracker</span>
+        </label>
+    </div>
+
+
+    <div class="chatbot-container">
+        <div class="chat-header">
+            <button class="back-button" id="back-button" title="Back to Map">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+            </button>
+            <span class="chat-header-title">Tech-map Chatbot</span>
+        </div>
+        <div id="chat-window" class="chat-window"></div>
+        <div class="chat-input-container">
+            <div class="autocomplete-wrapper">
+                <input type="text" id="chat-input" placeholder="Ask me what ?" autocomplete="off" />
+                <div id="autocomplete-suggestions" class="autocomplete-suggestions"></div>
+                <div id="location-suggestions" class="location-suggestions"></div>
+            </div>
+            <button id="chat-send-btn">Send</button>
+        </div>
+    </div>
+    
+    <script>
+        // JavaScript for Chatbot Logic
+        const chatWindow = document.getElementById("chat-window");
+        const chatInput = document.getElementById("chat-input");
+        const chatSendBtn = document.getElementById("chat-send-btn");
+        const refreshChatBtn = document.getElementById("refresh-chat");
+        const modeToggle = document.getElementById("mode-toggle");
+        
+        // Tracker mode state (default: null - not selected)
+        let trackerMode = null;
+
+        function addMessage(message, sender, imageUrl = null) {
+            const messageDiv = document.createElement("div");
+            messageDiv.className = `message ${sender}`;
+            messageDiv.innerHTML = `<p>${message}</p>`; 
+            
+            chatWindow.appendChild(messageDiv);
+
+            if (imageUrl) {
+                const image = document.createElement("img");
+                image.src = imageUrl;
+                image.alt = "Wikipedia Image";
+                image.className = "wiki-image"; 
+                chatWindow.appendChild(image);
+            }
+
+            chatWindow.scrollTo({
+                top: chatWindow.scrollHeight,
+                behavior: "smooth",
+            });
+        }
+
+        // Welcome message based on selected mode
+        function updateWelcomeMessage() {
+            const mode = modeToggle.checked ? "Midtown Tracker" : "Midtown Pedia";
+            let welcomeMessage = "";
+
+            if (mode === "Midtown Pedia") {
+                welcomeMessage = "Welcome to Midtown Pedia! How can I assist you with information today?";
+                trackerMode = null; // Reset tracker mode when switching to pedia
+                chatWindow.innerHTML = "";
+                addMessage(welcomeMessage, "bot");
+            } else if (mode === "Midtown Tracker") {
+                welcomeMessage = "Welcome to Midtown Tracker! Please select a mode:";
+                trackerMode = null; // Reset when entering tracker mode
+                chatWindow.innerHTML = "";
+                
+                // Create message with inline buttons
+                const messageDiv = document.createElement("div");
+                messageDiv.className = "message bot";
+                messageDiv.innerHTML = `
+                    <p>${welcomeMessage}</p>
+                    <div class="mode-selector-inline">
+                        <button class="mode-selector-btn" data-mode="near-me">
+                            <span class="mode-icon">📍</span>
+                            <span class="mode-name">Near me</span>
+                        </button>
+                        <button class="mode-selector-btn" data-mode="high-traffic">
+                            <span class="mode-icon">🚦</span>
+                            <span class="mode-name">high-traffic venues</span>
+                        </button>
+                    </div>
+                `;
+                
+                chatWindow.appendChild(messageDiv);
+                
+                // Add click handlers
+                messageDiv.querySelectorAll(".mode-selector-btn").forEach(btn => {
+                    btn.addEventListener("click", () => {
+                        const selectedMode = btn.dataset.mode;
+                        trackerMode = selectedMode;
+                        
+                        // Update button states
+                        messageDiv.querySelectorAll(".mode-selector-btn").forEach(b => {
+                            b.classList.remove("active");
+                        });
+                        btn.classList.add("active");
+                        
+                        // Show mode-specific message
+                        let modeMessage = "";
+                        if (selectedMode === "near-me") {
+                            modeMessage = "Near me mode activated! Search for hotels, restaurants, police stations, gas stations, or service shops using pincode. Example: 'hotels near 123456'";
+                        } else {
+                            modeMessage = "high-traffic venues mode activated! Enter a location name to find traffic-causing events, traffic conditions, and weather. Example: 'New York' or 'Bangalore'";
+                        }
+                        
+                        addMessage(modeMessage, "bot");
+                    });
+                });
+                
+                chatWindow.scrollTo({
+                    top: chatWindow.scrollHeight,
+                    behavior: "smooth",
+                });
+            }
+        }
+
+        // Back button handler
+        const backButton = document.getElementById("back-button");
+        if (backButton) {
+            backButton.addEventListener("click", () => {
+                window.location.href = "/";
+            });
+        }
+
+        // Initialize with the correct mode when the page loads
+        window.addEventListener("load", () => {
+            updateWelcomeMessage(); // Set the initial welcome message based on default mode
+        });
+
+        // Handle mode toggle change
+        modeToggle.addEventListener("change", updateWelcomeMessage);
+
+        async function sendMessage() {
+            const userMessage = chatInput.value.trim();
+            if (!userMessage) return;
+
+            addMessage(userMessage, "user");
+            chatInput.value = "";
+
+            // Simulate bot typing effect
+            addMessage("Typing...", "bot");
+            const typingMessage = chatWindow.querySelector(".message.bot:last-child");
+
+            // Check the current mode
+            const mode = modeToggle.checked ? "tracker" : "pedia";
+
+            let response;
+
+            try {
+                // Get current tracker mode if in tracker mode
+                const trackerSubMode = mode === "tracker" ? trackerMode : null;
+                
+                // Check if mode is selected in tracker mode
+                if (mode === "tracker" && !trackerMode) {
+                    typingMessage.remove();
+                    addMessage("Please select a mode first: 'Near me' or 'high-traffic venues'", "bot");
+                    return;
+                }
+                
+                response = await fetch("/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ 
+                        message: userMessage, 
+                        mode: mode,
+                        trackerMode: trackerSubMode 
+                    }),
+                });
+
+                const data = await response.json();
+
+                // Replace "Typing..." with actual response
+                typingMessage.remove(); 
+                addMessage(data.response, "bot", data.image);
+            } catch (error) {
+                typingMessage.textContent = "Sorry, I couldn't connect. Please make sure the server is running on port 5000.";
+            }
+        }
+
+        chatSendBtn.addEventListener("click", sendMessage);
+
+        chatInput.addEventListener("keypress", (e) => {
+            if (e.key === "Enter") {
+                hideAutocomplete();
+                sendMessage();
+            }
+        });
+
+        // Autocomplete functionality
+        const autocompleteSuggestions = document.getElementById("autocomplete-suggestions");
+        let selectedSuggestionIndex = -1;
+
+        // All location suggestions - works from 2nd to 5th letter
+        const allLocationSuggestions = [
+            'hospitals near ',
+            'hospitals pincode ',
+            'hotels near ',
+            'hotels pincode ',
+            'restaurants near ',
+            'restaurants pincode ',
+            'police stations ',
+            'police near ',
+            'gas stations near ',
+            'gas stations pincode ',
+            'service shops ',
+            'service shops near '
+        ];
+
+        // Map of prefixes (2-5 letters) to matching suggestions
+        const suggestionMap = {
+            // 2 letters
+            'ho': ['hospitals near ', 'hospitals pincode ', 'hotels near ', 'hotels pincode '],
+            'hi': ['hospitals near ', 'hospitals pincode '],
+            'hu': ['hospitals near ', 'hospitals pincode '],
+            're': ['restaurants near ', 'restaurants pincode '],
+            'po': ['police stations ', 'police near '],
+            'ga': ['gas stations near ', 'gas stations pincode '],
+            'se': ['service shops ', 'service shops near '],
+            'sh': ['service shops ', 'service shops near '],
+            // 3 letters
+            'hos': ['hospitals near ', 'hospitals pincode '],
+            'hot': ['hotels near ', 'hotels pincode '],
+            'res': ['restaurants near ', 'restaurants pincode '],
+            'pol': ['police stations ', 'police near '],
+            'gas': ['gas stations near ', 'gas stations pincode '],
+            'ser': ['service shops ', 'service shops near '],
+            'sho': ['service shops ', 'service shops near '],
+            // 4 letters
+            'hosp': ['hospitals near ', 'hospitals pincode '],
+            'hote': ['hotels near ', 'hotels pincode '],
+            'rest': ['restaurants near ', 'restaurants pincode '],
+            'poli': ['police stations ', 'police near '],
+            'serv': ['service shops ', 'service shops near '],
+            'shop': ['service shops ', 'service shops near '],
+            // 5 letters
+            'hospi': ['hospitals near ', 'hospitals pincode '],
+            'hotel': ['hotels near ', 'hotels pincode '],
+            'resta': ['restaurants near ', 'restaurants pincode '],
+            'polic': ['police stations ', 'police near '],
+            'servi': ['service shops ', 'service shops near ']
+        };
+
+        function showAutocomplete(suggestions) {
+            if (!modeToggle.checked || trackerMode !== "near-me") {
+                hideAutocomplete();
+                return; // Only show in tracker mode and "near-me" mode
+            }
+
+            autocompleteSuggestions.innerHTML = '';
+            selectedSuggestionIndex = -1;
+
+            if (suggestions.length === 0) {
+                hideAutocomplete();
+                return;
+            }
+
+            suggestions.forEach((suggestion, index) => {
+                const suggestionDiv = document.createElement("div");
+                suggestionDiv.className = "autocomplete-suggestion";
+                suggestionDiv.textContent = suggestion;
+                suggestionDiv.addEventListener("click", () => {
+                    selectSuggestion(suggestion);
+                });
+                suggestionDiv.addEventListener("mouseenter", () => {
+                    selectedSuggestionIndex = index;
+                    updateSuggestionHighlight();
+                });
+                autocompleteSuggestions.appendChild(suggestionDiv);
+            });
+
+            autocompleteSuggestions.style.display = "block";
+        }
+
+        function hideAutocomplete() {
+            autocompleteSuggestions.style.display = "none";
+            selectedSuggestionIndex = -1;
+        }
+
+        function updateSuggestionHighlight() {
+            const suggestions = autocompleteSuggestions.querySelectorAll(".autocomplete-suggestion");
+            suggestions.forEach((suggestion, index) => {
+                if (index === selectedSuggestionIndex) {
+                    suggestion.classList.add("selected");
+                } else {
+                    suggestion.classList.remove("selected");
+                }
+            });
+        }
+
+        function selectSuggestion(suggestion) {
+            chatInput.value = suggestion;
+            hideAutocomplete();
+            chatInput.focus();
+        }
+
+        function getSuggestions(input) {
+            const lowerInput = input.toLowerCase().trim();
+            
+            // If input is empty or less than 2 characters, don't show suggestions
+            if (lowerInput.length < 2) {
+                return [];
+            }
+
+            // If input is more than 5 characters, don't show suggestions (user has typed enough)
+            if (lowerInput.length > 5) {
+                return [];
+            }
+
+            let suggestions = [];
+
+            // Check for exact prefix matches (2-5 letters)
+            if (lowerInput.length >= 2) {
+                const prefix2 = lowerInput.substring(0, 2);
+                if (suggestionMap[prefix2]) {
+                    suggestions = suggestionMap[prefix2];
+                }
+            }
+            if (lowerInput.length >= 3) {
+                const prefix3 = lowerInput.substring(0, 3);
+                if (suggestionMap[prefix3]) {
+                    suggestions = suggestionMap[prefix3];
+                }
+            }
+            if (lowerInput.length >= 4) {
+                const prefix4 = lowerInput.substring(0, 4);
+                if (suggestionMap[prefix4]) {
+                    suggestions = suggestionMap[prefix4];
+                }
+            }
+            if (lowerInput.length >= 5) {
+                const prefix5 = lowerInput.substring(0, 5);
+                if (suggestionMap[prefix5]) {
+                    suggestions = suggestionMap[prefix5];
+                }
+            }
+
+            // Filter suggestions to only show those that start with the user's input
+            if (suggestions.length > 0) {
+                return suggestions.filter(s => s.toLowerCase().startsWith(lowerInput));
+            }
+
+            return [];
+        }
+
+        chatInput.addEventListener("input", (e) => {
+            const input = e.target.value;
+            const suggestions = getSuggestions(input);
+            
+            if (suggestions.length > 0 && modeToggle.checked) {
+                showAutocomplete(suggestions);
+            } else {
+                hideAutocomplete();
+            }
+        });
+
+
+        // Hide autocomplete when clicking outside
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest(".autocomplete-wrapper")) {
+                hideAutocomplete();
+            }
+        });
+
+        // Hide autocomplete when mode changes
+        modeToggle.addEventListener("change", () => {
+            hideAutocomplete();
+            hideLocationSuggestions();
+        });
+
+        // Location autocomplete functionality
+        const locationSuggestions = document.getElementById("location-suggestions");
+        let locationAutocompleteTimeout = null;
+        let selectedLocationIndex = -1;
+
+        async function fetchLocationSuggestions(query) {
+            if (query.length < 2) {
+                hideLocationSuggestions();
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/places/autocomplete?input=${encodeURIComponent(query)}`);
+                const data = await response.json();
+
+                if (data.status === "OK" && data.predictions && data.predictions.length > 0) {
+                    showLocationSuggestions(data.predictions);
+                } else {
+                    hideLocationSuggestions();
+                }
+            } catch (error) {
+                console.error("Error fetching location suggestions:", error);
+                hideLocationSuggestions();
+            }
+        }
+
+        function showLocationSuggestions(predictions) {
+            if (!modeToggle.checked || trackerMode !== "high-traffic") {
+                hideLocationSuggestions();
+                return; // Only show in tracker mode and "high-traffic" mode
+            }
+
+            locationSuggestions.innerHTML = '';
+            selectedLocationIndex = -1;
+
+            predictions.slice(0, 5).forEach((prediction, index) => {
+                const suggestionDiv = document.createElement("div");
+                suggestionDiv.className = "location-suggestion";
+                suggestionDiv.innerHTML = `
+                    <div class="location-suggestion-name">${prediction.description}</div>
+                `;
+                suggestionDiv.addEventListener("click", () => {
+                    selectLocation(prediction.description);
+                });
+                suggestionDiv.addEventListener("mouseenter", () => {
+                    selectedLocationIndex = index;
+                    updateLocationHighlight();
+                });
+                locationSuggestions.appendChild(suggestionDiv);
+            });
+
+            locationSuggestions.style.display = "block";
+        }
+
+        function hideLocationSuggestions() {
+            locationSuggestions.style.display = "none";
+            selectedLocationIndex = -1;
+        }
+
+        function updateLocationHighlight() {
+            const suggestions = locationSuggestions.querySelectorAll(".location-suggestion");
+            suggestions.forEach((suggestion, index) => {
+                if (index === selectedLocationIndex) {
+                    suggestion.classList.add("selected");
+                } else {
+                    suggestion.classList.remove("selected");
+                }
+            });
+        }
+
+        function selectLocation(locationName) {
+            chatInput.value = locationName;
+            hideLocationSuggestions();
+            hideAutocomplete();
+            chatInput.focus();
+        }
+
+        // Check if input is a location query (not a pincode query or location type query)
+        function isLocationQuery(input) {
+            const lowerInput = input.toLowerCase().trim();
+            const locationTypeKeywords = ['hospital', 'hotel', 'restaurant', 'resturant', 'police', 'gas', 'fuel', 'service', 'shop', 'pincode'];
+            const hasLocationType = locationTypeKeywords.some(keyword => lowerInput.includes(keyword));
+            const hasPincode = /^\d{6}$/.test(lowerInput.split(' ').find(word => /^\d{6}$/.test(word)));
+            
+            return !hasLocationType && !hasPincode && lowerInput.length >= 2;
+        }
+
+        // Enhanced input handler for location autocomplete
+        chatInput.addEventListener("input", (e) => {
+            const input = e.target.value;
+            
+            // Only process if in tracker mode and mode is selected
+            if (!modeToggle.checked || !trackerMode) {
+                hideAutocomplete();
+                hideLocationSuggestions();
+                return;
+            }
+            
+            // Clear existing timeouts
+            if (locationAutocompleteTimeout) {
+                clearTimeout(locationAutocompleteTimeout);
+            }
+            
+            // Check tracker mode
+            if (trackerMode === "high-traffic") {
+                // In high-traffic mode, show location autocomplete
+                if (isLocationQuery(input)) {
+                    locationAutocompleteTimeout = setTimeout(() => {
+                        fetchLocationSuggestions(input);
+                    }, 300);
+                } else {
+                    hideLocationSuggestions();
+                }
+                hideAutocomplete();
+            } else if (trackerMode === "near-me") {
+                // In near-me mode, show regular autocomplete for location types
+                const suggestions = getSuggestions(input);
+                if (suggestions.length > 0) {
+                    showAutocomplete(suggestions);
+                } else {
+                    hideAutocomplete();
+                }
+                hideLocationSuggestions();
+            }
+        });
+
+        // Enhanced keydown handler for location suggestions
+        chatInput.addEventListener("keydown", (e) => {
+            if (locationSuggestions.style.display === "block") {
+                const suggestions = locationSuggestions.querySelectorAll(".location-suggestion");
+                
+                if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    selectedLocationIndex = Math.min(selectedLocationIndex + 1, suggestions.length - 1);
+                    updateLocationHighlight();
+                } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    selectedLocationIndex = Math.max(selectedLocationIndex - 1, -1);
+                    updateLocationHighlight();
+                } else if (e.key === "Enter" && selectedLocationIndex >= 0) {
+                    e.preventDefault();
+                    const selectedSuggestion = suggestions[selectedLocationIndex];
+                    if (selectedSuggestion) {
+                        const locationName = selectedSuggestion.querySelector(".location-suggestion-name").textContent;
+                        selectLocation(locationName);
+                    }
+                } else if (e.key === "Escape") {
+                    hideLocationSuggestions();
+                }
+            } else if (autocompleteSuggestions.style.display === "block") {
+                const suggestions = autocompleteSuggestions.querySelectorAll(".autocomplete-suggestion");
+                
+                if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    selectedSuggestionIndex = Math.min(selectedSuggestionIndex + 1, suggestions.length - 1);
+                    updateSuggestionHighlight();
+                } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    selectedSuggestionIndex = Math.max(selectedSuggestionIndex - 1, -1);
+                    updateSuggestionHighlight();
+                } else if (e.key === "Enter" && selectedSuggestionIndex >= 0) {
+                    e.preventDefault();
+                    const selectedSuggestion = suggestions[selectedSuggestionIndex];
+                    if (selectedSuggestion) {
+                        selectSuggestion(selectedSuggestion.textContent);
+                    }
+                } else if (e.key === "Escape") {
+                    hideAutocomplete();
+                }
+            }
+        });
+
+        // Hide location suggestions when clicking outside
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest(".autocomplete-wrapper")) {
+                hideLocationSuggestions();
+            }
+        });
+
+        // Dark Mode Toggle
+        const darkModeToggle = document.getElementById("dark-mode-toggle");
+        const tooltip = darkModeToggle.querySelector(".toggle-mode-tooltip");
+
+        darkModeToggle.addEventListener("click", () => {
+            document.body.classList.toggle("dark-mode");
+
+            const isDarkMode = document.body.classList.contains("dark-mode");
+            localStorage.setItem("darkMode", isDarkMode ? "enabled" : "disabled");
+
+            tooltip.textContent = isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode";
+        });
+
+        window.addEventListener("load", () => {
+            if (localStorage.getItem("darkMode") === "enabled") {
+                document.body.classList.add("dark-mode");
+                tooltip.textContent = "Switch to Light Mode";
+            } else {
+                tooltip.textContent = "Switch to Dark Mode";
+            }
+        });
+
+        // Refresh chat functionality
+        refreshChatBtn.addEventListener("click", () => {
+            chatWindow.innerHTML = "";
+            trackerMode = null; // Reset tracker mode
+            updateWelcomeMessage(); // Show the correct welcome message after refresh
+        });
+
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Urban Planning & Traffic Management</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-icons@0.309.0/dist/umd/lucide.min.css">
+    <style>
+        :root {
+            --sidebar-width: 10cm;
+            --map-width: 20cm;
+            --rag-width: 15cm;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+            background-color: white;
+        }
+        #sidebar {
+            width: var(--sidebar-width);
+            background-color: #121212;
+            color: white;
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            z-index: 10;
+            overflow-y: auto;
+        }
+        #map-container {
+            position: fixed;
+            left: var(--sidebar-width);
+            top: 0;
+            width: var(--map-width);
+            height: 50vh;
+            background-color: white;
+        }
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Traveler Navigation Screen - Bottom Half */
+        #traveler-nav-screen {
+            position: fixed;
+            left: var(--sidebar-width);
+            top: 50vh;
+            width: var(--map-width);
+            height: 50vh;
+            background: #2c2c2e;
+            display: none;
+            z-index: 8;
+        }
+
+        #traveler-nav-screen.active {
+            display: block;
+        }
+
+        #traveler-nav-map {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        /* Navigation Instruction Card */
+        .nav-instruction-card {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #4285f4 0%, #357ae8 100%);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+            color: white;
+            z-index: 10;
+        }
+
+        .nav-distance-large {
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            line-height: 1;
+        }
+
+        .nav-instruction-text {
+            font-size: 18px;
+            font-weight: 500;
+            margin-top: 8px;
+        }
+
+        .nav-turn-icon {
+            position: absolute;
+            top: 24px;
+            left: 24px;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Speed Limit Indicator */
+        .speed-limit-indicator {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 70px;
+            height: 70px;
+            background: white;
+            border-radius: 50%;
+            border: 6px solid #d32f2f;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+
+        .speed-limit-number {
+            font-size: 32px;
+            font-weight: 700;
+            color: #000;
+            line-height: 1;
+        }
+
+        /* Compass Button */
+        .compass-button {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 50px;
+            height: 50px;
+            background: rgba(44, 44, 46, 0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
+        }
+
+        .compass-button svg {
+            width: 24px;
+            height: 24px;
+            color: white;
+        }
+
+        /* Navigation Progress Bar */
+        .nav-progress-container {
+            position: absolute;
+            bottom: 110px;
+            right: 20px;
+            width: 60px;
+            height: 200px;
+            background: rgba(44, 44, 46, 0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 30px;
+            padding: 10px;
+            z-index: 10;
+        }
+
+        .nav-progress-bar-vertical {
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .nav-progress-fill {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(180deg, #4285f4 0%, #357ae8 100%);
+            border-radius: 20px;
+            transition: height 0.3s ease;
+        }
+
+        /* Added End Trip button styling */
+        .nav-end-trip-btn {
+            background: rgba(244, 67, 54, 0.9);
+            backdrop-filter: blur(10px);
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: white;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .nav-end-trip-btn:hover {
+            background: rgba(244, 67, 54, 1);
+            transform: scale(1.1);
+            box-shadow: 0 6px 16px rgba(244, 67, 54, 0.4);
+        }
+
+        .nav-end-trip-btn:active {
+            transform: scale(0.95);
+        }
+
+        #rag-screen {
+            position: fixed;
+            right: 0;
+            top: 0;
+            width: var(--rag-width);
+            height: 100vh;
+            background: #000000;
+            color: #ffffff;
+            z-index: 9;
+            overflow-y: scroll;
+            overflow-x: hidden;
+            display: none;
+            box-shadow: -4px 0 20px rgba(0, 0, 0, 0.5);
+            -webkit-overflow-scrolling: touch;
+        }
+        #rag-screen.active {
+            display: block;
+        }
+        #rag-screen::-webkit-scrollbar {
+            width: 8px;
+        }
+        #rag-screen::-webkit-scrollbar-track {
+            background: #000000;
+        }
+        #rag-screen::-webkit-scrollbar-thumb {
+            background: #333333;
+            border-radius: 4px;
+        }
+        #rag-screen::-webkit-scrollbar-thumb:hover {
+            background: #444444;
+        }
+        .map-controls {
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 5;
+        }
+        .map-control-btn {
+            width: 40px;
+            height: 40px;
+            background-color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            cursor: pointer;
+            color: #5f6368;
+        }
+        .map-control-btn:hover {
+            background-color: #f5f5f5;
+        }
+        .layers-control {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 5;
+        }
+        .layers-btn {
+            width: 40px;
+            height: 40px;
+            background-color: white;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            cursor: pointer;
+            color: #5f6368;
+        }
+        .layers-menu {
+            position: absolute;
+            top: 50px;
+            right: 0;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 10px;
+            width: 150px;
+            display: none;
+        }
+        .layers-menu.active {
+            display: block;
+        }
+        .layer-option {
+            padding: 8px 10px;
+            cursor: pointer;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .layer-option:hover {
+            background-color: #f5f5f5;
+        }
+        .layer-checkbox {
+            width: 18px;
+            height: 18px;
+            border: 2px solid #5f6368;
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .layer-checkbox.checked {
+            background-color: #1a73e8;
+            border-color: #1a73e8;
+        }
+        .layer-checkbox.checked::after {
+            content: "";
+            width: 10px;
+            height: 10px;
+            background-color: white;
+            border-radius: 1px;
+        }
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            z-index: 1000;
+            display: none;
+        }
+        .button-container {
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-4px);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            position: absolute;
+            width: 100%;
+            pointer-events: none;
+        }
+        .button-container.visible {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+        /* Route summary styles */
+        .route-summary {
+            background-color: #1e1e1e;
+            border-radius: 0.75rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            width: 8cm;
+        }
+        .route-summary-header {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        .route-summary-detail {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.25rem;
+            font-size: 0.875rem;
+        }
+        /* Route alternatives styles */
+        .route-alternatives {
+            margin-top: 1rem;
+            width: 8cm;
+        }
+        .route-alternative {
+            background-color: #1e1e1e;
+            border-radius: 0.75rem;
+            padding: 0.75rem;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .route-alternative:hover {
+            background-color: #2a2a2a;
+        }
+        .route-alternative.active {
+            background-color: #2a2a2a;
+            border: 1px solid #3a3a3a;
+        }
+        /* Navigation steps styles */
+        .navigation-steps {
+            background-color: #1e1e1e;
+            border-radius: 0.75rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            width: 8cm;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .step-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid #333;
+        }
+        .step-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+        .step-icon {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            margin-right: 0.75rem;
+            background-color: #333;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .step-content {
+            flex: 1;
+        }
+        .step-instruction {
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+        .step-distance {
+            font-size: 0.75rem;
+            color: #999;
+        }
+        /* Street view container */
+        #streetview-container {
+            position: absolute;
+            bottom: 20px;
+            left: calc(var(--sidebar-width) + 20px);
+            width: 300px;
+            height: 200px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            z-index: 5;
+            display: none;
+        }
+        #streetview {
+            width: 100%;
+            height: 100%;
+        }
+        .streetview-close {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 24px;
+            height: 24px;
+            background-color: rgba(0, 0, 0, 0.5);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: white;
+            z-index: 6;
+        }
+        /* Elevation chart */
+        #elevation-chart-container {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 400px;
+            height: 150px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            z-index: 5;
+            padding: 10px;
+            display: none;
+        }
+        #elevation-chart {
+            width: 100%;
+            height: 100%;
+        }
+        .elevation-close {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            cursor: pointer;
+            color: #333;
+        }
+        /* Debug panel */
+        #debug-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 12px;
+            max-width: 400px;
+            max-height: 200px;
+            overflow: auto;
+            z-index: 1000;
+            display: none;
+        }
+        /* Navigation simulation styles */
+        #navigation-container {
+            position: absolute;
+            bottom: 20px;
+            left: calc(var(--sidebar-width) + 20px);
+            width: 400px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            z-index: 5;
+            padding: 15px;
+            display: none;
+        }
+        .navigation-progress {
+            width: 100%;
+            height: 8px;
+            background-color: #e0e0e0;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+        .navigation-progress-bar {
+            height: 100%;
+            background-color: #1a73e8;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        .navigation-instruction {
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: 10px;
+        }
+        .navigation-distance {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 15px;
+        }
+        .navigation-controls {
+            display: flex;
+            justify-content: space-between;
+        }
+        .navigation-btn {
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        .navigation-btn.primary {
+            background-color: #1a73e8;
+            color: white;
+        }
+        .navigation-btn.secondary {
+            background-color: #f1f3f4;
+            color: #5f6368;
+        }
+        .navigation-btn:hover {
+            opacity: 0.9;
+        }
+        /* Error message styles */
+        .error-message {
+            background-color: #f44336;
+            color: white;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            font-size: 14px;
+            display: none;
+        }
+        /* Section header styles */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            margin-top: 1rem;
+        }
+        .section-toggle {
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .section-toggle:hover {
+            color: white;
+        }
+        .section-content {
+            transition: max-height 0.3s ease, opacity 0.3s ease;
+            max-height: 500px;
+            opacity: 1;
+            overflow: hidden;
+        }
+        .section-content.hidden {
+            max-height: 0;
+            opacity: 0;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* RAG Screen Content Styles - Pure Black & White */
+        .rag-header {
+            padding: 24px;
+            background: #000000;
+            border-bottom: 1px solid #ffffff;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .rag-title {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #ffffff;
+        }
+        .rag-subtitle {
+            font-size: 13px;
+            opacity: 0.7;
+            margin-bottom: 0;
+            color: #ffffff;
+        }
+        .rag-content {
+            padding: 20px;
+            padding-bottom: 40px;
+        }
+        .rag-section {
+            margin-bottom: 20px;
+            background: #000000;
+            border: 1px solid #ffffff;
+            border-radius: 8px;
+            padding: 16px;
+        }
+        .rag-section-title {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #ffffff;
+        }
+        .rag-section-content {
+            font-size: 13px;
+            line-height: 1.8;
+            color: #ffffff;
+        }
+        .rag-metric {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #333333;
+        }
+        .rag-metric:last-child {
+            border-bottom: none;
+        }
+        .rag-metric-label {
+            font-size: 12px;
+            color: #cccccc;
+        }
+        .rag-metric-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #ffffff;
+        }
+        .rag-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border: 1px solid #ffffff;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-right: 6px;
+            margin-bottom: 6px;
+            background: #000000;
+            color: #ffffff;
+        }
+        .rag-badge-success {
+            background: #ffffff;
+            color: #000000;
+        }
+        .rag-badge-warning {
+            background: #000000;
+            color: #ffffff;
+            border: 2px solid #ffffff;
+        }
+        .rag-badge-danger {
+            background: #000000;
+            color: #ffffff;
+            border: 2px solid #ffffff;
+        }
+        .rag-badge-info {
+            background: #ffffff;
+            color: #000000;
+        }
+
+        /* Smart Traffic Panel Styles - HIDDEN, NOW USING RAG SCREEN */
+        #smart-traffic-panel {
+            display: none !important;
+        }
+        
+        .smart-panel-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 16px 16px 0 0;
+        }
+        
+        .smart-panel-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .smart-panel-subtitle {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        
+        .smart-panel-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 30px;
+            height: 30px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .smart-panel-close:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+        
+        .smart-panel-content {
+            padding: 20px;
+        }
+        
+        .insight-section {
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .insight-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            font-weight: 600;
+            font-size: 16px;
+        }
+        
+        .insight-content {
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        .severity-high {
+            border-left: 4px solid #ff4757;
+        }
+        
+        .severity-moderate {
+            border-left: 4px solid #ffa502;
+        }
+        
+        .severity-low {
+            border-left: 4px solid #2ed573;
+        }
+        
+        .alternative-route {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+        }
+        
+        .alternative-route-header {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        
+        .alternative-route-details {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+        
+        .benefits-list {
+            list-style: none;
+            padding: 0;
+            margin: 8px 0 0 0;
+        }
+        
+        .benefits-list li {
+            padding: 2px 0;
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        
+        .benefits-list li:before {
+            content: "✓ ";
+            color: #2ed573;
+            font-weight: bold;
+        }
+        
+        .eco-tip {
+            background: rgba(46, 213, 115, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+        }
+        
+        .time-saving-strategy {
+            background: rgba(52, 152, 219, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+        }
+        
+        .emergency-info {
+            background: rgba(231, 76, 60, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+        }
+        
+        .loading-spinner {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #333333;
+            border-top: 4px solid #ffffff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .overall-recommendation {
+            background: #000000;
+            border: 2px solid #ffffff;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 20px;
+            font-weight: 600;
+            text-align: center;
+            color: #ffffff;
+        }
+
+        .timestamp {
+            font-size: 12px;
+            opacity: 0.6;
+            text-align: center;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid #333333;
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar with 10cm width -->
+    <div id="sidebar">
+        <div class="min-h-screen bg-black p-4 flex flex-col items-center font-[-apple-system]">
+            <!-- Container with fixed width -->
+            <div style="width: 8cm;">
+                <!-- Centered Heading -->
+                <h1 class="text-2xl font-bold text-white text-center mb-6">
+                     Smart Traffic Navigator
+                </h1>
+          
+                <!-- Fixed Container for Inputs -->
+                <div class="space-y-4 mb-4">
+                    <!-- Start Location Input -->
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+                            <i data-lucide="map-pin" class="h-5 w-5 text-white"></i>
+                        </div>
+                        <input
+                            type="text"
+                            id="startLocation"
+                            placeholder="Enter start location"
+                            class="pl-10 pr-10 py-3 border border-white-300 rounded-xl 
+                                focus:outline-none focus:ring-1 focus:ring-black focus:border-black
+                                hover:border-white-300 hover:shadow-sm
+                                transition-all duration-200 bg-black text-white
+                                font-[-apple-system] w-full"
+                        />
+                        <button
+                            id="clearStart"
+                            class="absolute inset-y-0 right-3 flex items-center hidden"
+                        >
+                            <i data-lucide="x" class="h-5 w-5 text-gray-400 hover:text-white transition-colors"></i>
+                        </button>
+                    </div>
+          
+                    <!-- Destination Input -->
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+                            <i data-lucide="navigation-2" class="h-5 w-5 text-white"></i>
+                        </div>
+                        <input
+                            type="text"
+                            id="destination"
+                            placeholder="Enter destination"
+                            class="pl-10 pr-10 py-3 border border-white-300 rounded-xl 
+                                focus:outline-none focus:ring-1 focus:ring-black focus:border-black
+                                hover:border-white-100s hover:shadow-sm
+                                transition-all duration-200 bg-black text-white
+                                font-[-apple-system] w-full"
+                        />
+                        <button
+                            id="clearDestination"
+                            class="absolute inset-y-0 right-3 flex items-center hidden"
+                        >
+                            <i data-lucide="x" class="h-5 w-5 text-gray-400 hover:text-white transition-colors"></i>
+                        </button>
+                    </div>
+                </div>
+    
+                <!-- Dynamic Action Buttons -->
+                <div id="actionButtons" class="relative h-[60px] space-y-3">
+                    <!-- Start Location Buttons -->
+                    <div id="startButtons" class="button-container">
+                        <div class="flex gap-3" style="width: 8cm;">
+                            <button class="bg-black text-white py-4 rounded-xl font-medium
+                                        hover:bg-gray-900 active:bg-gray-800 
+                                        transition-all duration-200 flex items-center justify-center gap-2
+                                        shadow-lg hover:shadow-xl w-1/2">
+                                <i data-lucide="locate" class="h-5 w-5"></i>
+                                Current Location
+                            </button>
+                            <button class="bg-black text-white py-4 rounded-xl font-medium
+                                        hover:bg-gray-900 active:bg-gray-800 
+                                        transition-all duration-200 flex items-center justify-center gap-2
+                                        shadow-lg hover:shadow-xl w-1/2">
+                                <i data-lucide="map" class="h-5 w-5"></i>
+                                Select on Map
+                            </button>
+                        </div>
+                    </div>
+      
+                    <!-- Destination Map Button -->
+                    <div id="destMapButton" class="button-container" style="width: 8cm;">
+                        <button class="bg-black text-white py-4 rounded-xl font-medium
+                                    hover:bg-gray-900 active:bg-gray-800 
+                                    transition-all duration-200 flex items-center justify-center gap-2
+                                    shadow-lg hover:shadow-xl w-full">
+                            <i data-lucide="map" class="h-5 w-5"></i>
+                            Select on Map
+                        </button>
+                    </div>
+      
+                    <!-- Search Route Button -->
+                    <div id="searchButton" class="button-container" style="width: 8cm;">
+                        <button class="bg-black text-white py-4 rounded-xl font-medium
+                                    hover:bg-gray-900 active:bg-gray-800 
+                                    transition-all duration-200 flex items-center justify-center gap-2
+                                    shadow-lg hover:shadow-xl w-full">
+                            <i data-lucide="search" class="h-5 w-5"></i>
+                            Search Route
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Travel Modes will be added here by JavaScript -->
+                <div id="travelModesContainer"></div>
+
+                <!-- Error message container -->
+                <div id="routeErrorContainer" class="error-message"></div>
+
+                <!-- Route Summary will be added here by JavaScript -->
+                <div id="routeSummaryContainer"></div>
+
+                <!-- Route Alternatives Section -->
+                <div id="routeAlternativesSection">
+                    <div class="section-header">
+                        <span class="text-white font-medium">Alternative Routes</span>
+                        <button id="toggleAlternatives" class="section-toggle">
+                            <i data-lucide="chevron-down" class="h-5 w-5"></i>
+                        </button>
+                    </div>
+                    <div id="routeAlternativesContainer" class="section-content"></div>
+                </div>
+
+                <!-- Navigation Steps Section -->
+                <div id="navigationStepsSection">
+                    <div class="section-header">
+                        <span class="text-white font-medium">Navigation Steps</span>
+                        <button id="toggleNavigationSteps" class="section-toggle">
+                            <i data-lucide="chevron-down" class="h-5 w-5"></i>
+                        </button>
+                    </div>
+                    <div id="navigationStepsContainer" class="section-content"></div>
+                </div>
+
+                <!-- Advanced Options -->
+                <div class="mt-4">
+                    <div class="section-header">
+                        <span class="text-white font-medium">Advanced Options</span>
+                        <button id="toggleAdvancedOptions" class="section-toggle">
+                            <i data-lucide="chevron-down" class="h-5 w-5"></i>
+                        </button>
+                    </div>
+                    <div id="advancedOptionsContainer" class="section-content hidden">
+                        <div class="flex items-center justify-between bg-gray-800 rounded-lg p-3">
+                            <span class="text-white text-sm">Avoid Tolls</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="avoidTolls" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between bg-gray-800 rounded-lg p-3 mt-2">
+                            <span class="text-white text-sm">Avoid Highways</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="avoidHighways" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between bg-gray-800 rounded-lg p-3 mt-2">
+                            <span class="text-white text-sm">Show Elevation</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="showElevation" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between bg-gray-800 rounded-lg p-3 mt-2">
+                            <span class="text-white text-sm">Show Street View</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="showStreetView" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between bg-gray-800 rounded-lg p-3 mt-2">
+                            <span class="text-white text-sm">Smart Traffic Analysis</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="smartTrafficEnabled" class="sr-only peer" checked>
+                                <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between bg-gray-800 rounded-lg p-3 mt-2">
+                            <span class="text-white text-sm">Debug Mode</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="debugMode" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tech-map Bot Button -->
+                <div class="mt-4">
+                    <button id="techMapBotButton" class="bg-black text-white py-4 rounded-xl font-medium
+                                hover:bg-white hover:text-black active:bg-gray-100
+                                transition-all duration-300 flex items-center justify-center gap-2
+                                shadow-lg hover:shadow-2xl hover:scale-105 w-full
+                                transform ease-in-out">
+                        <i data-lucide="sparkles" class="h-5 w-5 transition-colors duration-300"></i>
+                        Tech-map Bot
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main content with Google Maps -->
+    <div id="map-container">
+        <div id="map"></div>
+        
+        <!-- Loading indicator -->
+        <div class="loading" id="loading">Loading...</div>
+        
+        <!-- Smart Traffic Analysis Panel -->
+        <div id="smart-traffic-panel">
+            <div class="smart-panel-header">
+                <div class="smart-panel-title">
+                    <i data-lucide="brain" class="h-6 w-6"></i>
+                    AI Traffic Analysis
+                </div>
+                <div class="smart-panel-subtitle">RAG + LLM Powered Insights</div>
+                <div class="smart-panel-close" id="close-smart-panel">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </div>
+            </div>
+            <div class="smart-panel-content" id="smart-panel-content">
+                <div class="loading-spinner">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Zoom controls -->
+        <div class="map-controls">
+            <div class="map-control-btn" id="zoom-in">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            </div>
+            <div class="map-control-btn" id="zoom-out">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-minus"><path d="M5 12h14"/></svg>
+            </div>
+        </div>
+        
+        <!-- Layers control -->
+        <div class="layers-control">
+            <div class="layers-btn" id="layers-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layers"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 12.5-8.58 3.91a2 2 0 0 1-1.66 0L2.6 12.5"/><path d="m22 17.5-8.58 3.91a2 2 0 0 1-1.66 0L2.6 17.5"/></svg>
+            </div>
+            <div class="layers-menu" id="layers-menu">
+                <div class="layer-option" data-layer="traffic">
+                    <div class="layer-checkbox" id="traffic-checkbox"></div>
+                    <div>Traffic</div>
+                </div>
+                <div class="layer-option" data-layer="terrain">
+                    <div class="layer-checkbox" id="terrain-checkbox"></div>
+                    <div>Terrain</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Street View Container -->
+        <div id="streetview-container">
+            <div id="streetview"></div>
+            <div class="streetview-close">
+                <i data-lucide="x" class="h-4 w-4"></i>
+            </div>
+        </div>
+
+        <!-- Elevation Chart Container -->
+        <div id="elevation-chart-container">
+            <div id="elevation-chart"></div>
+            <div class="elevation-close">
+                <i data-lucide="x" class="h-4 w-4"></i>
+            </div>
+        </div>
+
+        <!-- Navigation Simulation Container -->
+        <div id="navigation-container">
+            <div class="navigation-progress">
+                <div class="navigation-progress-bar" id="navigation-progress-bar"></div>
+            </div>
+            <div class="navigation-instruction" id="navigation-instruction">
+                Turn right onto Main Street
+            </div>
+            <div class="navigation-distance" id="navigation-distance">
+                In 500 feet
+            </div>
+            <div class="navigation-controls">
+                <button class="navigation-btn secondary" id="navigation-stop">Stop</button>
+                <button class="navigation-btn secondary" id="navigation-pause">Pause</button>
+                <button class="navigation-btn primary" id="navigation-resume" style="display: none;">Resume</button>
+            </div>
+        </div>
+
+        <!-- Debug Panel -->
+        <div id="debug-panel"></div>
+    </div>
+
+    <!-- RAG Screen (Right Panel) - UNCHANGED -->
+    <div id="rag-screen">
+        <div class="rag-header">
+            <div class="rag-title">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/><path d="M16 15.5v.01"/><path d="M12 12v.01"/><path d="M11 17v.01"/><path d="M7 14v.01"/></svg>
+                Powered By RAG
+            </div>
+            <div class="rag-subtitle">Real-time AI Traffic Intelligence</div>
+        </div>
+        <div class="rag-content" id="rag-content">
+            <div style="text-align: center; padding: 60px 20px; opacity: 0.5;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin: 0 auto 20px;"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                <p>Start navigation to see live traffic analysis</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Traveler Navigation Screen (Bottom Half) - NEW -->
+    <div id="traveler-nav-screen">
+        <div id="traveler-nav-map"></div>
+
+        <!-- Navigation Instruction Card -->
+        <div class="nav-instruction-card">
+            <div class="nav-turn-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+            </div>
+            <div style="padding-left: 70px;">
+                <div class="nav-distance-large" id="traveler-nav-distance">700 m</div>
+                <div class="nav-instruction-text" id="traveler-nav-instruction">Turn South to Potsdame St.</div>
+            </div>
+        </div>
+
+        <!-- Speed Limit Indicator -->
+        <div class="speed-limit-indicator">
+            <div class="speed-limit-number" id="traveler-speed-limit">40</div>
+        </div>
+
+        <!-- Compass Button -->
+        <div class="compass-button">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        </div>
+
+        <!-- Navigation Progress Bar -->
+        <div class="nav-progress-container">
+            <div class="nav-progress-bar-vertical">
+                <div class="nav-progress-fill" id="traveler-progress-fill" style="height: 0%;"></div>
+            </div>
+        </div>
+
+        <!-- End Trip Button -->
+        <button id="end-trip-btn" class="nav-end-trip-btn" style="position: absolute; bottom: 20px; right: 100px; z-index: 10;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12M6 6l12 12"/></svg>
+        </button>
+    </div>
+
+    <script src="script.js"></script>
+    <!-- Load Google Maps API with the provided key -->
+<script src="/maps-key.js"></script>
+<script>
+  const script = document.createElement("script");
+  script.src = `https://maps.googleapis.com/maps/api/js?key=${window.GOOGLE_API_KEY}&libraries=places,geometry,visualization&callback=initMap`;
+  script.async = true;
+  script.defer = true;
+  document.head.appendChild(script);
+</script></body>
+</html>

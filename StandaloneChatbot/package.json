@@ -1,0 +1,26 @@
+{
+  "name": "midtown-chatbot",
+  "version": "1.0.0",
+  "description": "Midtown Chatbot - A Node.js based chatbot with Wikipedia, Weather, Hospital, and GitHub search capabilities",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "chatbot",
+    "wikipedia",
+    "weather",
+    "hospital",
+    "github"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "axios": "^1.6.0",
+    "dotenv": "^16.3.1"
+  }
+}
+
